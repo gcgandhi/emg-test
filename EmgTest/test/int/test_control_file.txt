@@ -1,0 +1,2 @@
+# The EMG test control file for the demo deployment: one suite, every test in it
+demoSuite all

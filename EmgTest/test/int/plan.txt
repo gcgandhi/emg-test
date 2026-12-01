@@ -1,2 +1,0 @@
-# The EMG test plan for the demo deployment: one suite, every test in it
-demoSuite all

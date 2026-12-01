@@ -52,7 +52,7 @@ echo "== Building EmgTest for Linux (build-linux/)"
     if [ ! -d build-linux ]; then fprime-util generate --build-cache build-linux >/tmp/gen.log 2>&1 || { tail -30 /tmp/gen.log; exit 1; }; fi
     fprime-util build --build-cache build-linux -j"$(nproc)" >/tmp/build.log 2>&1 || { grep -E " error:|FAILED" -A4 /tmp/build.log | head -40; exit 1; }
     BUILD=/work/emg-test/build-linux ./EmgTest/suites/build-suites.sh /work/emg-test/suite-build/Linux Linux
-    cp EmgTest/test/int/plan.txt suite-build/Linux/plan.txt'
+    cp EmgTest/test/int/test_control_file.txt suite-build/Linux/test_control_file.txt'
 
 echo "== Starting GDS on the host"
 # shellcheck disable=SC1091
@@ -70,7 +70,7 @@ echo "== Starting EmgTest on Linux, connecting to $HOST_IP:50000"
 "$DOCKER" container rm --force "$CONTAINER" >/dev/null 2>&1 || true
 "$DOCKER" run -d --name "$CONTAINER" "${MOUNTS[@]}" "$IMAGE" \
     /work/emg-test/build-artifacts/Linux/EmgTest/bin/EmgTest -a "$HOST_IP" -p 50000 \
-    -f /work/emg-test/suite-build/Linux/plan.txt -s /work/emg-test/suite-build/Linux >/dev/null
+    -f /work/emg-test/suite-build/Linux/test_control_file.txt -s /work/emg-test/suite-build/Linux >/dev/null
 sleep 6
 "$DOCKER" logs "$CONTAINER" 2>&1 | grep -q "Connected to" || { echo "EmgTest did not connect:" >&2; "$DOCKER" logs "$CONTAINER" >&2; exit 1; }
 "$DOCKER" exec "$CONTAINER" bash -c 'file /work/emg-test/suite-build/Linux/demoSuite.so | cut -d: -f2; uname -m'

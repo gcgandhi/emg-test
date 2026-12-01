@@ -7,6 +7,14 @@ The deployment (`EmgTest`) has CdhCore and ComCcsds, `Svc::Emg`, a `Svc::ComSpli
 demo component. `demoSuite` has seven tests, built as a shared object that EMG loads at run time. All of EMG's wiring is
 the `connections Emg` block in `EmgTest/Top/topology.fpp`; deleting that block takes EMG out.
 
+## The test control file
+
+`EmgTest/test/int/test_control_file.txt` says which suites EMG runs and which of their tests: one line per suite, such as
+`demoSuite all` or `demoSuite 1-3,5`, with `#` for comments. The run scripts copy it next to the built suites, as
+`suite-build/<platform>/test_control_file.txt`, and start the app with `-f` pointing at that copy and `-s` at the suites.
+Edit the file in the repository; a change to the copy is lost on the next run. The integration tests expect this
+file's contents, seven tests of `demoSuite`, so a different file will fail them.
+
 ## Run on Linux (Docker)
 
 ```sh

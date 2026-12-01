@@ -1,7 +1,7 @@
 """EmgTest deployment integration tests for Svc.Emg
 
 EMG is driven the way an operator drives it: START, STOP and SET_START_POINT as commands, and the result read from
-the events and telemetry EMG reports. The plan is plan.txt, which names one suite, demoSuite, built as a shared
+the events and telemetry EMG reports. The test control file is test_control_file.txt, which names one suite, demoSuite, built as a shared
 object and loaded by EMG while the deployment runs.
 
 demoSuite has seven tests (EmgTest/suites/demoSuite.cpp). Each checks the demo component through a command, an
@@ -60,7 +60,7 @@ def _idle(fprime_test_api):
 
 
 def test_full_run(fprime_test_api):
-    """Covers: REQ-EMG-014, 015, 016, 017: START runs every test in the plan, and reports the result"""
+    """Covers: REQ-EMG-014, 015, 016, 017: START runs every test in the control file, and reports the result"""
     api = fprime_test_api
     _clear_and_start(api)
     api.assert_event(_emg(api, "RunStarted"), timeout=10)
