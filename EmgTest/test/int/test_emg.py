@@ -1,0 +1,149 @@
+"""EmgTest deployment integration tests for Svc.Emg
+
+EMG is driven the way an operator drives it: START, STOP and SET_START_POINT as commands, and the result read from
+the events and telemetry EMG reports. The plan is plan.txt, which names one suite, demoSuite, built as a shared
+object and loaded by EMG while the deployment runs.
+
+demoSuite has seven tests (EmgTest/suites/demoSuite.cpp). Each checks the demo component through a command, an
+event, or a channel, so a pass here means EMG sent a real command through the dispatcher, saw the event
+EventManager sent through the splitter, and read the channel from TlmChan.
+
+Covers: REQ-EMG-004, 006, 009, 012, 014, 015, 016, 017, 018, 019, 024, 026, 027.
+"""
+
+import time
+
+import pytest
+
+EMG = "Svc.Emg"
+# Seconds EMG waits between tests (EmgCfg::WAIT_BETWEEN_TESTS_SEC) plus slack; a run of seven tests takes about this
+WAIT_BETWEEN = 10
+RUN_SECONDS = 7 * WAIT_BETWEEN + 40
+
+
+def _emg(api, name):
+    return api.get_mnemonic(EMG) + "." + name
+
+
+def _event_args(event):
+    return [arg.val for arg in event.get_args()]
+
+
+def _clear_and_start(api):
+    api.clear_histories()
+    api.send_and_assert_command(_emg(api, "START"), max_delay=10)
+
+
+def _wait_for_finish(api, timeout=RUN_SECONDS):
+    """Wait for the RunFinished event and return its arguments: tests, errors, stopped"""
+    found = api.assert_event(_emg(api, "RunFinished"), timeout=timeout)
+    return _event_args(found)
+
+
+@pytest.fixture(autouse=True)
+def _idle(fprime_test_api):
+    """Every test starts with EMG not running: wait out a run left by an earlier test
+
+    State is reported when it changes, so with the history cleared there may be no sample to read. In that case EMG has
+    not changed state since, and it is not running a test.
+    """
+    api = fprime_test_api
+    deadline = time.time() + RUN_SECONDS
+    while time.time() < deadline:
+        sample = api.get_telemetry_test_history().retrieve()
+        states = [t for t in sample if t.get_template().get_name() == "State"]
+        if not states or states[-1].get_val() in ("IDLE", "FINISHED"):
+            api.clear_histories()
+            return
+        time.sleep(2)
+    pytest.fail("EMG was still running before the test began")
+
+
+def test_full_run(fprime_test_api):
+    """Covers: REQ-EMG-014, 015, 016, 017: START runs every test in the plan, and reports the result"""
+    api = fprime_test_api
+    _clear_and_start(api)
+    api.assert_event(_emg(api, "RunStarted"), timeout=10)
+    tests, errors, stopped = _wait_for_finish(api)
+    assert tests == 7, "all seven tests of demoSuite should have run"
+    assert errors == 0, "no check should fail against a healthy demo component"
+    assert stopped is False
+
+
+def test_every_test_reported(fprime_test_api):
+    """Covers: REQ-EMG-015, 024: each test is announced and then reported as passed"""
+    api = fprime_test_api
+    _clear_and_start(api)
+    _wait_for_finish(api)
+    passed = [e for e in api.get_event_test_history() if e.get_template().get_name() == "TestPassed"]
+    failed = [e for e in api.get_event_test_history() if e.get_template().get_name() == "TestFailed"]
+    assert len(passed) == 7
+    assert failed == []
+    numbers = sorted(_event_args(e)[1] for e in passed)
+    assert numbers == [1, 2, 3, 4, 5, 6, 7]
+
+
+def test_run_counts_in_telemetry(fprime_test_api):
+    """Covers: REQ-EMG-024: the run's counts are reported as channels"""
+    api = fprime_test_api
+    _clear_and_start(api)
+    _wait_for_finish(api)
+    # The counts were written just before the run ended, so they are already in the history. The default search
+    # starts at "NOW" and sees only what arrives later; start=None looks through what is already there.
+    for channel, expected in (("TestsRun", 7), ("TestsPassed", 7), ("TestsFailed", 0), ("TotalErrors", 0)):
+        sample = api.await_telemetry(_emg(api, channel), start=None, timeout=10)
+        assert sample is not None, channel + " was never reported"
+        assert sample.get_val() == expected, channel
+    state = api.await_telemetry(_emg(api, "State"), value="FINISHED", start=None, timeout=10)
+    assert state is not None, "the FINISHED state was never reported"
+
+
+def test_events_reach_emg(fprime_test_api):
+    """Covers: REQ-EMG-004, 006: EMG saw the demo's events, through the splitter, while still passing them on"""
+    api = fprime_test_api
+    api.clear_histories()
+    # Test 1 of the suite sets the counter; the ground must still see the event the splitter also sent to EMG
+    api.send_and_assert_command(_emg(api, "SET_START_POINT"), [1, 1], max_delay=10)
+    api.send_and_assert_command(_emg(api, "START"), max_delay=10)
+    api.assert_event(api.get_mnemonic("EmgTest.EmgDemo") + ".CounterChanged", timeout=30)
+    tests, errors, _ = _wait_for_finish(api)
+    assert errors == 0
+
+
+def test_stop_ends_run_early(fprime_test_api):
+    """Covers: REQ-EMG-018: STOP ends the run after the test in progress"""
+    api = fprime_test_api
+    api.clear_histories()
+    api.send_and_assert_command(_emg(api, "SET_START_POINT"), [1, 1], max_delay=10)
+    api.send_and_assert_command(_emg(api, "START"), max_delay=10)
+    api.assert_event(_emg(api, "TestStarted"), timeout=30)
+    api.send_and_assert_command(_emg(api, "STOP"), max_delay=10)
+    tests, errors, stopped = _wait_for_finish(api, timeout=60)
+    assert stopped is True
+    assert tests < 7
+
+
+def test_start_point(fprime_test_api):
+    """Covers: REQ-EMG-019: a run begins where SET_START_POINT put it"""
+    api = fprime_test_api
+    api.clear_histories()
+    api.send_and_assert_command(_emg(api, "SET_START_POINT"), [1, 6], max_delay=10)
+    api.send_and_assert_command(_emg(api, "START"), max_delay=10)
+    started = api.assert_event(_emg(api, "RunStarted"), timeout=10)
+    assert _event_args(started) == [1, 6]
+    tests, errors, _ = _wait_for_finish(api)
+    assert tests == 2, "tests 6 and 7 are all that remain"
+    assert errors == 0
+
+
+def test_start_refused_while_running(fprime_test_api):
+    """Covers: REQ-EMG-017: START is refused while a run is under way"""
+    api = fprime_test_api
+    api.clear_histories()
+    api.send_and_assert_command(_emg(api, "SET_START_POINT"), [1, 1], max_delay=10)
+    api.send_and_assert_command(_emg(api, "START"), max_delay=10)
+    api.assert_event(_emg(api, "TestStarted"), timeout=30)
+    api.send_command(_emg(api, "START"))
+    api.assert_event(_emg(api, "CommandIgnored"), timeout=10)
+    api.send_and_assert_command(_emg(api, "STOP"), max_delay=10)
+    _wait_for_finish(api, timeout=60)

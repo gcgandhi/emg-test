@@ -1,0 +1,8 @@
+{
+    "Svc.CommandDispatcher": "CdhCore.cmdDisp",
+    "Svc.EventManager": "CdhCore.events",
+    "Svc.TlmChan": "CdhCore.tlmSend",
+    "Svc.Health": "CdhCore.health",
+    "Svc.Emg": "EmgTest.emg",
+    "EmgTest.EmgDemo": "EmgTest.demo"
+}

@@ -1,0 +1,8 @@
+build-fprime-*/
+build-artifacts/
+logs/
+__pycache__/
+*.pyc
+.DS_Store
+build-linux/
+suite-build/
