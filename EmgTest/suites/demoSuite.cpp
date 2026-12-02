@@ -18,29 +18,20 @@ using EmgTest::EmgDemo;
 constexpr FwOpcodeType DEMO_BASE = 0x10031000;
 constexpr U32 WAIT_MS = 5000;
 
-//! Serialize a U32 the way the event's argument is serialized, to compare with what EventManager sent
-void put(U8* out, U32 value) {
-    out[0] = static_cast<U8>(value >> 24);
-    out[1] = static_cast<U8>(value >> 16);
-    out[2] = static_cast<U8>(value >> 8);
-    out[3] = static_cast<U8>(value);
-}
-
 //! 1: SET_COUNTER is accepted, reported as an event with its value, and shown on the channel
 void setCounter(Svc::Emg& emg) {
     const U32 value = 42;
-    emg.sendCmd(DEMO_BASE + EmgDemo::CMD_SET_COUNTER, Fw::CmdResponse::OK, WAIT_MS, __LINE__, value);
-    U8 expected[4];
-    put(expected, value);
-    emg.verifyEvent(DEMO_BASE + EmgDemo::EVT_COUNTER_CHANGED, expected, sizeof(expected), WAIT_MS, __LINE__);
-    emg.verifyTlm<U32>(DEMO_BASE + EmgDemo::CHAN_COUNTER, value, WAIT_MS, __LINE__);
+    EMG_SEND_CMD(emg, DEMO_BASE + EmgDemo::CMD_SET_COUNTER, Fw::CmdResponse::OK, WAIT_MS, value);
+    // The event's argument is the new value, and verifyEventArgs serializes it the way the event does
+    EMG_VERIFY_EVENT_ARGS(emg, DEMO_BASE + EmgDemo::EVT_COUNTER_CHANGED, WAIT_MS, value);
+    EMG_VERIFY_TLM(emg, U32, DEMO_BASE + EmgDemo::CHAN_COUNTER, value, WAIT_MS);
 }
 
 //! 2: ADD_TO_COUNTER adds to what is there
 void addToCounter(Svc::Emg& emg) {
-    emg.sendCmd(DEMO_BASE + EmgDemo::CMD_SET_COUNTER, Fw::CmdResponse::OK, WAIT_MS, __LINE__, static_cast<U32>(10));
-    emg.sendCmd(DEMO_BASE + EmgDemo::CMD_ADD_TO_COUNTER, Fw::CmdResponse::OK, WAIT_MS, __LINE__, static_cast<U32>(5));
-    emg.verifyTlm<U32>(DEMO_BASE + EmgDemo::CHAN_COUNTER, 15U, WAIT_MS, __LINE__);
+    EMG_SEND_CMD(emg, DEMO_BASE + EmgDemo::CMD_SET_COUNTER, Fw::CmdResponse::OK, WAIT_MS, static_cast<U32>(10));
+    EMG_SEND_CMD(emg, DEMO_BASE + EmgDemo::CMD_ADD_TO_COUNTER, Fw::CmdResponse::OK, WAIT_MS, static_cast<U32>(5));
+    EMG_VERIFY_TLM(emg, U32, DEMO_BASE + EmgDemo::CHAN_COUNTER, 15U, WAIT_MS);
 }
 
 //! 3: a total above the limit is refused, and the counter does not change
@@ -63,25 +54,22 @@ void alwaysFails(Svc::Emg& emg) {
 void negatedChannel(Svc::Emg& emg) {
     emg.sendCmd(DEMO_BASE + EmgDemo::CMD_SET_COUNTER, Fw::CmdResponse::OK, WAIT_MS, __LINE__, static_cast<U32>(7));
     emg.verifyTlm<I32>(DEMO_BASE + EmgDemo::CHAN_NEGATED, -7, WAIT_MS, __LINE__);
-    // The same bytes are not an F64, so asking for one fails: this check is expected to pass only because the
-    // wrong-size read is caught. It is checked in the integration tests by the failure count, not here.
 }
 
 //! 6: an event that nothing causes does not arrive
 void noSuchEvent(Svc::Emg& emg) {
-    emg.verifyEventAbsent(DEMO_BASE + EmgDemo::EVT_ADD_REFUSED, 500, __LINE__);
+    EMG_VERIFY_EVENT_ABSENT(emg, DEMO_BASE + EmgDemo::EVT_ADD_REFUSED, 500);
 }
 
 //! 7: the tick channel counts up while a test waits
 void ticksAdvance(Svc::Emg& emg) {
     U32 first = 0;
-    emg.getTlm<U32>(DEMO_BASE + EmgDemo::CHAN_TICKS, first, __LINE__);
-    // Two seconds later the channel has moved on
-    emg.verifyTlmMasked<U32>(DEMO_BASE + EmgDemo::CHAN_TICKS, 0U, 0U, 100, __LINE__);
+    const bool read = emg.getTlm<U32>(DEMO_BASE + EmgDemo::CHAN_TICKS, first, __LINE__);
+    // Ticks arrive once a second, so after two and a half seconds the channel has moved on
     emg.wait(2500);
     U32 later = 0;
     emg.getTlm<U32>(DEMO_BASE + EmgDemo::CHAN_TICKS, later, __LINE__);
-    emg.expectTrue(later > first, __LINE__);
+    EMG_EXPECT_TRUE(emg, read && (later > first));
 }
 
 const Svc::EmgTestCase g_tests[] = {

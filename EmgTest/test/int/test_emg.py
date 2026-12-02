@@ -1,14 +1,17 @@
 """EmgTest deployment integration tests for Svc.Emg
 
 EMG is driven the way an operator drives it: START, STOP and SET_START_POINT as commands, and the result read from
-the events and telemetry EMG reports. The test control file is test_control_file.txt, which names one suite, demoSuite, built as a shared
-object and loaded by EMG while the deployment runs.
+the events and telemetry EMG reports. The test control file is test_control_file.txt, which names one suite,
+demoSuite, built as a shared object and loaded by EMG while the deployment runs.
 
 demoSuite has seven tests (EmgTest/suites/demoSuite.cpp). Each checks the demo component through a command, an
 event, or a channel, so a pass here means EMG sent a real command through the dispatcher, saw the event
 EventManager sent through the splitter, and read the channel from TlmChan.
 
-Covers: REQ-EMG-004, 006, 009, 012, 014, 015, 016, 017, 018, 019, 024, 026, 027.
+Covers: REQ-EMG-004, 006, 009, 012, 014, 015, 016, 017, 018, 019, 024, 027, 029.
+
+Not covered here: resuming after a reset (REQ-EMG-021, 022, 031). resetRequest is not connected to anything in this
+deployment, so those are covered by the unit tests only.
 """
 
 import time
