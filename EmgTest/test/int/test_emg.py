@@ -4,7 +4,7 @@ EMG is driven the way an operator drives it: START, STOP and SET_START_POINT as 
 the events and telemetry EMG reports. The test control file is test_control_file.txt, which names one suite,
 demoSuite, built as a shared object and loaded by EMG while the deployment runs.
 
-demoSuite has seven tests (EmgTest/suites/demoSuite.cpp). Each checks the demo component through a command, an
+demoSuite has eight tests (EmgTest/suites/demoSuite.cpp). Each checks the demo component through a command, an
 event, or a channel, so a pass here means EMG sent a real command through the dispatcher, saw the event
 EventManager sent through the splitter, and read the channel from TlmChan.
 
@@ -19,9 +19,11 @@ import time
 import pytest
 
 EMG = "Svc.Emg"
-# Seconds EMG waits between tests (EmgCfg::WAIT_BETWEEN_TESTS_SEC) plus slack; a run of seven tests takes about this
+# The number of tests in demoSuite, and so in a full run. Change it with the suite.
+NUM_TESTS = 8
+# Seconds EMG waits between tests (EmgCfg::WAIT_BETWEEN_TESTS_SEC) plus slack; a full run takes about this
 WAIT_BETWEEN = 10
-RUN_SECONDS = 7 * WAIT_BETWEEN + 40
+RUN_SECONDS = NUM_TESTS * WAIT_BETWEEN + 40
 
 
 def _emg(api, name):
@@ -68,7 +70,7 @@ def test_full_run(fprime_test_api):
     _clear_and_start(api)
     api.assert_event(_emg(api, "RunStarted"), timeout=10)
     tests, errors, stopped = _wait_for_finish(api)
-    assert tests == 7, "all seven tests of demoSuite should have run"
+    assert tests == NUM_TESTS, "every test of demoSuite should have run"
     assert errors == 0, "no check should fail against a healthy demo component"
     assert stopped is False
 
@@ -80,10 +82,10 @@ def test_every_test_reported(fprime_test_api):
     _wait_for_finish(api)
     passed = [e for e in api.get_event_test_history() if e.get_template().get_name() == "TestPassed"]
     failed = [e for e in api.get_event_test_history() if e.get_template().get_name() == "TestFailed"]
-    assert len(passed) == 7
+    assert len(passed) == NUM_TESTS
     assert failed == []
     numbers = sorted(_event_args(e)[1] for e in passed)
-    assert numbers == [1, 2, 3, 4, 5, 6, 7]
+    assert numbers == list(range(1, NUM_TESTS + 1))
 
 
 def test_run_counts_in_telemetry(fprime_test_api):
@@ -93,7 +95,7 @@ def test_run_counts_in_telemetry(fprime_test_api):
     _wait_for_finish(api)
     # The counts were written just before the run ended, so they are already in the history. The default search
     # starts at "NOW" and sees only what arrives later; start=None looks through what is already there.
-    for channel, expected in (("TestsRun", 7), ("TestsPassed", 7), ("TestsFailed", 0), ("TotalErrors", 0)):
+    for channel, expected in (("TestsRun", NUM_TESTS), ("TestsPassed", NUM_TESTS), ("TestsFailed", 0), ("TotalErrors", 0)):
         sample = api.await_telemetry(_emg(api, channel), start=None, timeout=10)
         assert sample is not None, channel + " was never reported"
         assert sample.get_val() == expected, channel
@@ -123,7 +125,7 @@ def test_stop_ends_run_early(fprime_test_api):
     api.send_and_assert_command(_emg(api, "STOP"), max_delay=10)
     tests, errors, stopped = _wait_for_finish(api, timeout=60)
     assert stopped is True
-    assert tests < 7
+    assert tests < NUM_TESTS
 
 
 def test_start_point(fprime_test_api):
@@ -135,7 +137,7 @@ def test_start_point(fprime_test_api):
     started = api.assert_event(_emg(api, "RunStarted"), timeout=10)
     assert _event_args(started) == [1, 6]
     tests, errors, _ = _wait_for_finish(api)
-    assert tests == 2, "tests 6 and 7 are all that remain"
+    assert tests == NUM_TESTS - 5, "tests 6 to the end are all that remain"
     assert errors == 0
 
 

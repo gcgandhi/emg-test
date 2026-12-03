@@ -14,7 +14,14 @@ fi
 HERE="$(cd "$(dirname "$0")" && pwd)"
 FPRIME="$(cd "$HERE/../fprime" && pwd)"
 VENV="${VENV:-$HOME/.venv_fprime}"
-IMAGE=emg-test:linux
+# DOCKER_PLATFORM=linux/amd64 builds and runs the x86_64 image under emulation on an Apple Silicon Mac. Use a separate
+# copy of the project for it (see README.md), since the build directories are named for the OS and not the CPU.
+DOCKER_PLATFORM="${DOCKER_PLATFORM:-}"
+PLATFORM_ARGS=()
+if [ -n "$DOCKER_PLATFORM" ]; then
+    PLATFORM_ARGS=(--platform "$DOCKER_PLATFORM")
+fi
+IMAGE="${IMAGE:-emg-test:linux}"
 CONTAINER=emg-app
 DICT=build-artifacts/Linux/EmgTest/dict/EmgTestTopologyDictionary.json
 
@@ -44,11 +51,11 @@ trap cleanup EXIT
 if ! "$DOCKER" image inspect "$IMAGE" >/dev/null 2>&1 || ! cmp -s "$FPRIME/requirements.txt" "$HERE/docker/requirements.txt"; then
     echo "== Building image $IMAGE"
     cp "$FPRIME/requirements.txt" "$HERE/docker/requirements.txt"
-    "$DOCKER" build -q -t "$IMAGE" "$HERE/docker" >/dev/null
+    "$DOCKER" build -q ${PLATFORM_ARGS[@]+"${PLATFORM_ARGS[@]}"} -t "$IMAGE" "$HERE/docker" >/dev/null
 fi
 
 echo "== Building EmgTest for Linux (build-linux/)"
-"$DOCKER" run --rm "${MOUNTS[@]}" "$IMAGE" bash -c '
+"$DOCKER" run --rm ${PLATFORM_ARGS[@]+"${PLATFORM_ARGS[@]}"} "${MOUNTS[@]}" "$IMAGE" bash -c '
     if [ ! -d build-linux ]; then fprime-util generate --build-cache build-linux >/tmp/gen.log 2>&1 || { tail -30 /tmp/gen.log; exit 1; }; fi
     fprime-util build --build-cache build-linux -j"$(nproc)" >/tmp/build.log 2>&1 || { grep -E " error:|FAILED" -A4 /tmp/build.log | head -40; exit 1; }
     BUILD=/work/emg-test/build-linux ./EmgTest/suites/build-suites.sh /work/emg-test/suite-build/Linux Linux
@@ -64,11 +71,11 @@ GDS_PID=$!
 sleep 4
 
 # F Prime's TcpClient takes a numeric address, not a hostname
-HOST_IP="$("$DOCKER" run --rm "$IMAGE" getent ahostsv4 host.docker.internal | awk 'NR==1{print $1}')"
+HOST_IP="$("$DOCKER" run --rm ${PLATFORM_ARGS[@]+"${PLATFORM_ARGS[@]}"} "$IMAGE" getent ahostsv4 host.docker.internal | awk 'NR==1{print $1}')"
 
 echo "== Starting EmgTest on Linux, connecting to $HOST_IP:50000"
 "$DOCKER" container rm --force "$CONTAINER" >/dev/null 2>&1 || true
-"$DOCKER" run -d --name "$CONTAINER" "${MOUNTS[@]}" "$IMAGE" \
+"$DOCKER" run -d --name "$CONTAINER" ${PLATFORM_ARGS[@]+"${PLATFORM_ARGS[@]}"} "${MOUNTS[@]}" "$IMAGE" \
     /work/emg-test/build-artifacts/Linux/EmgTest/bin/EmgTest -a "$HOST_IP" -p 50000 \
     -f /work/emg-test/suite-build/Linux/test_control_file.txt -s /work/emg-test/suite-build/Linux >/dev/null
 sleep 6

@@ -25,6 +25,11 @@ class EmgDemo final : public EmgDemoComponentBase {
     ~EmgDemo() = default;
 
   private:
+    // EMG test suites are built separately, loaded at run time, and need to read this component's private state.
+    // A suite defines EmgTest::EmgDemoSuiteAccess itself; it need not be defined anywhere else, so naming it here costs
+    // nothing in a build that has no suite. It must be in namespace EmgTest, or the suite's class is a different one.
+    friend class EmgDemoSuiteAccess;
+
     void schedIn_handler(FwIndexType portNum, U32 context) override;
     void SET_COUNTER_cmdHandler(FwOpcodeType opCode, U32 cmdSeq, U32 value) override;
     void ADD_TO_COUNTER_cmdHandler(FwOpcodeType opCode, U32 cmdSeq, U32 amount) override;
