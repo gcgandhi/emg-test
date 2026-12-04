@@ -73,4 +73,5 @@ for a reset. EMG's `resetRequest` port is connected to the demo, which ends the 
 would reset. The script starts the app again when it ends with that status. The app takes `-m <file>`: EMG's state is kept
 in that file, mapped shared, so it is memory that survives the restart. `test_reset.py` then checks `ResumedAfterReset`
 with `expected` true, no `UnexpectedReset`, and a run of two finished tests (test 2 never finishes). It runs only from
-the script. It has not been run on Linux.
+the script. `./run-reset-linux.sh` does the same in Docker, with the restart loop inside the container; it passes on
+Linux aarch64 and has not been run on x86_64.
