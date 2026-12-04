@@ -1,5 +1,7 @@
 #include "EmgTest/Demo/EmgDemo.hpp"
 
+#include <unistd.h>
+
 namespace EmgTest {
 
 EmgDemo::EmgDemo(const char* const compName) : EmgDemoComponentBase(compName), m_counter(0), m_ticks(0) {}
@@ -12,6 +14,12 @@ void EmgDemo::setCounter(U32 value) {
     const U32 largest = 0x7FFFFFFFU;
     const I32 negated = (value > largest) ? -static_cast<I32>(largest) : -static_cast<I32>(value);
     this->tlmWrite_Negated(negated);
+}
+
+void EmgDemo::resetIn_handler(FwIndexType portNum) {
+    // _exit and not exit: a reset runs no destructors and flushes nothing, and EMG's state is in a shared mapping the
+    // kernel keeps
+    ::_exit(RESET_EXIT_CODE);
 }
 
 void EmgDemo::schedIn_handler(FwIndexType portNum, U32 context) {

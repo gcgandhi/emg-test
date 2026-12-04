@@ -15,6 +15,10 @@ module EmgTest {
 
         time get port timeCaller
 
+        @ Reset request from Svc::Emg. This test deployment has no way to reset hardware, so the demo ends the process
+        @ with EmgDemo::RESET_EXIT_CODE and the run script starts it again
+        sync input port resetIn: Fw.Signal
+
         @ Data product get port: the buffer for a product, taken at once
         product get port productGetOut
 

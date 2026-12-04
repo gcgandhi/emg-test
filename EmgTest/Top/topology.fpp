@@ -96,6 +96,9 @@ module EmgTest {
       # Commands: EMG sends commands as a sequencer does, and gets the responses back
       emg.cmdOut -> CdhCore.Subtopology.seqCmdBuff[EMG_CMD_SOURCE]
       CdhCore.Subtopology.seqCmdStatus[EMG_CMD_SOURCE] -> emg.cmdResponseIn
+
+      # Reset: the demo ends the process, and the run script starts it again
+      emg.resetRequest -> demo.resetIn
     }
 
   }

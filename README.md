@@ -65,3 +65,12 @@ A full run takes about five minutes, because EMG waits 10 s between tests.
 
 - Reset and resume: `resetRequest` is not connected to anything here, so this is covered by unit tests only.
 - Linux x86_64: the Linux runs so far were aarch64.
+
+## Reset and resume
+
+`./run-reset-native.sh` (macOS) checks that a run resumes after a reset. `resetSuite` has three tests; the second asks EMG
+for a reset. EMG's `resetRequest` port is connected to the demo, which ends the process with status 75, as a platform
+would reset. The script starts the app again when it ends with that status. The app takes `-m <file>`: EMG's state is kept
+in that file, mapped shared, so it is memory that survives the restart. `test_reset.py` then checks `ResumedAfterReset`
+with `expected` true, no `UnexpectedReset`, and a run of two finished tests (test 2 never finishes). It runs only from
+the script. It has not been run on Linux.

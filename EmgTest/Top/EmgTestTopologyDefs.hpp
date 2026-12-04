@@ -41,6 +41,7 @@ struct TopologyState {
     const char* controlFile;              //!< Path of the EMG test control file
     const char* suiteDirectory;           //!< Directory EMG loads test suites from
     const char* logDirectory;             //!< Directory EMG writes run logs to; null for none
+    const char* stateFile;                //!< File that holds EMG's state across a restart; null for memory that does not survive
     CdhCore::SubtopologyState cdhCore;    //!< Subtopology state for CdhCore
     ComCcsds::SubtopologyState comCcsds;  //!< Subtopology state for ComCcsds
     DataProducts::SubtopologyState dataProducts;  //!< Subtopology state for DataProducts

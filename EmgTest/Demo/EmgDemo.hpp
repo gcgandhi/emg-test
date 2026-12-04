@@ -9,6 +9,8 @@ class EmgDemo final : public EmgDemoComponentBase {
   public:
     //! The largest counter ADD_TO_COUNTER allows
     static constexpr U32 LIMIT = 1000U;
+    //! The exit status that means "restart me": what the demo exits with when EMG asks for a reset
+    static constexpr int RESET_EXIT_CODE = 75;
 
     // The ids a test suite needs. The generated constants are protected, so they are made public here, which keeps
     // the suites tied to the model: change an id in EmgDemo.fpp and the suites follow.
@@ -37,6 +39,7 @@ class EmgDemo final : public EmgDemoComponentBase {
     // nothing in a build that has no suite. It must be in namespace EmgTest, or the suite's class is a different one.
     friend class EmgDemoSuiteAccess;
 
+    void resetIn_handler(FwIndexType portNum) override;
     void schedIn_handler(FwIndexType portNum, U32 context) override;
     void SET_COUNTER_cmdHandler(FwOpcodeType opCode, U32 cmdSeq, U32 value) override;
     void ADD_TO_COUNTER_cmdHandler(FwOpcodeType opCode, U32 cmdSeq, U32 amount) override;

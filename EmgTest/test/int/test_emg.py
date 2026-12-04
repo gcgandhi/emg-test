@@ -10,8 +10,8 @@ EventManager sent through the splitter, and read the channel from TlmChan.
 
 Covers: REQ-EMG-004, 006, 009, 012, 014, 015, 016, 017, 018, 019, 024, 027, 029, 036-044.
 
-Not covered here: resuming after a reset (REQ-EMG-021, 022, 031). resetRequest is not connected to anything in this
-deployment, so those are covered by the unit tests only.
+Resuming after a reset (REQ-EMG-021, 022, 031) is in test_reset.py, run by run-reset-native.sh, because it needs the
+app to be started again after it ends.
 """
 
 import glob
