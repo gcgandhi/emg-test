@@ -74,4 +74,4 @@ would reset. The script starts the app again when it ends with that status. The 
 in that file, mapped shared, so it is memory that survives the restart. `test_reset.py` then checks `ResumedAfterReset`
 with `expected` true, no `UnexpectedReset`, and a run of two finished tests (test 2 never finishes). It runs only from
 the script. `./run-reset-linux.sh` does the same in Docker, with the restart loop inside the container; it passes on
-Linux aarch64 and has not been run on x86_64.
+Linux aarch64 and x86_64.
