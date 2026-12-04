@@ -3,8 +3,8 @@
 Throwaway deployment for integration testing `Svc::Emg`, built against the live `../fprime` working tree. It needs the
 `emg-port` branch of fprime checked out next to it.
 
-The deployment (`EmgTest`) has CdhCore and ComCcsds, `Svc::Emg`, a `Svc::ComSplitter` on the event stream, and a small
-demo component. `demoSuite` has eight tests, built as a shared object that EMG loads at run time. All of EMG's wiring is
+The deployment (`EmgTest`) has CdhCore, ComCcsds and DataProducts, `Svc::Emg`, a `Svc::ComSplitter` on the event stream, and a small
+demo component. `demoSuite` has eleven tests, built as a shared object that EMG loads at run time. All of EMG's wiring is
 the `connections Emg` block in `EmgTest/Top/topology.fpp`; deleting that block takes EMG out.
 
 ## The test control file
@@ -13,7 +13,21 @@ the `connections Emg` block in `EmgTest/Top/topology.fpp`; deleting that block t
 `demoSuite all` or `demoSuite 1-3,5`, with `#` for comments. The run scripts copy it next to the built suites, as
 `suite-build/<platform>/test_control_file.txt`, and start the app with `-f` pointing at that copy and `-s` at the suites.
 Edit the file in the repository; a change to the copy is lost on the next run. The integration tests expect this
-file's contents, eight tests of `demoSuite`, so a different file will fail them.
+file's contents, eleven tests of `demoSuite`, so a different file will fail them.
+
+## What the suite checks
+
+`demoSuite` tests the demo component with a command, an event and a channel (tests 1 to 7), and shows the two parts of
+EMG that read the system from the inside:
+
+- **Private members** (test 8). `EmgDemo` names `EmgDemoSuiteAccess` as a friend, and the suite defines it, so the suite
+  reads and sets the component's private counter. See section 4.1 of `fprime/Svc/Emg/docs/sdd.md`.
+- **Data products** (tests 9 to 11). `WRITE_PRODUCT` makes the demo write a product through the DataProducts
+  subtopology, and the suite checks the file under `DpCat/`: its header, its two records, its hash, an id never written,
+  and the newest of two products.
+
+The app takes `-l <directory>` for EMG's run logs. The run scripts pass `run-logs/<platform>`, and `test_run_log` reads
+the file a run leaves there. EMG creates only the last directory of that path.
 
 ## Run on Linux (Docker)
 

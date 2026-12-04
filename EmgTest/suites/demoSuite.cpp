@@ -7,6 +7,7 @@
 // ======================================================================
 
 #include <EmgTest/Demo/EmgDemo.hpp>
+#include <Fw/Cmd/CmdString.hpp>
 #include <Svc/Emg/Emg.hpp>
 #include <Svc/Emg/EmgSuite.hpp>
 
@@ -105,6 +106,55 @@ void privateState(Svc::Emg& emg) {
     EMG_EXPECT_TRUE(emg, EmgDemoSuiteAccess::counter(EmgTest::demo) == EmgDemo::LIMIT + 500U);
 }
 
+//! The id a product has in its file name: the component's base id plus the container id
+constexpr FwDpIdType PRODUCT_ID = static_cast<FwDpIdType>(DEMO_BASE) + EmgDemo::CONTAINER_ID;
+//! The id a record has inside the product: the component's base id plus the record id, as the generated code writes it
+constexpr FwDpIdType COUNTER_RECORD_ID = static_cast<FwDpIdType>(DEMO_BASE) + EmgDemo::RECORD_COUNTER;
+constexpr FwDpIdType TEXT_RECORD_ID = static_cast<FwDpIdType>(DEMO_BASE) + EmgDemo::RECORD_TEXT;
+//! The priority the demo's container is declared with in EmgDemo.fpp
+constexpr U32 PRODUCT_PRIORITY = 10;
+
+//! Send WRITE_PRODUCT, which makes the demo hand a product to the DataProducts subtopology
+void writeProduct(Svc::Emg& emg, U32 value, const char* label) {
+    Fw::CmdStringArg text(label);
+    emg.sendCmd(DEMO_BASE + EmgDemo::CMD_WRITE_PRODUCT, Fw::CmdResponse::OK, WAIT_MS, __LINE__, value, text);
+}
+
+//! 9: a data product the demo writes is found on disk, with the header and the records it was given, in order
+void productWritten(Svc::Emg& emg) {
+    const Fw::Time start = emg.dpNow();
+    writeProduct(emg, 77, "hello product");
+    // The product reaches the disk after the DataProducts components have run, so the check waits for it
+    EMG_VERIFY_DP_EXISTS(emg, PRODUCT_ID, start, WAIT_MS);
+    emg.dpExpectPriority(PRODUCT_PRIORITY, __LINE__);
+    EMG_DP_EXPECT(emg, FwDpIdType, COUNTER_RECORD_ID);
+    EMG_DP_EXPECT(emg, U32, 77U);
+    EMG_DP_EXPECT(emg, FwDpIdType, TEXT_RECORD_ID);
+    emg.dpExpectString("hello product", __LINE__);
+    // Every byte is accounted for, and the hash of the data is good
+    EMG_DP_END(emg);
+}
+
+//! 10: no product exists for an id the demo never writes
+void productAbsent(Svc::Emg& emg) {
+    EMG_VERIFY_DP_ABSENT(emg, PRODUCT_ID + 1, Fw::Time(), 1500);
+}
+
+//! 11: of two products, the one at or after the given time is found, not the older one
+void productNewest(Svc::Emg& emg) {
+    writeProduct(emg, 1, "older");
+    emg.wait(50);
+    const Fw::Time between = emg.dpNow();
+    emg.wait(50);
+    writeProduct(emg, 2, "newer");
+    EMG_VERIFY_DP_EXISTS(emg, PRODUCT_ID, between, WAIT_MS);
+    EMG_DP_EXPECT(emg, FwDpIdType, COUNTER_RECORD_ID);
+    EMG_DP_EXPECT(emg, U32, 2U);
+    EMG_DP_EXPECT(emg, FwDpIdType, TEXT_RECORD_ID);
+    emg.dpExpectString("newer", __LINE__);
+    EMG_DP_END(emg);
+}
+
 const Svc::EmgTestCase g_tests[] = {
     {1, "DEMO-1", "SET_COUNTER sets the counter, with an event and a channel", setCounter},
     {2, "DEMO-2", "ADD_TO_COUNTER adds", addToCounter},
@@ -114,9 +164,12 @@ const Svc::EmgTestCase g_tests[] = {
     {6, "None", "an event nothing causes does not arrive", noSuchEvent},
     {7, "None", "a channel advances while a test waits", ticksAdvance},
     {8, "None", "a suite reads and sets the demo's private state", privateState},
+    {9, "None", "a data product is found, and its header and records match", productWritten},
+    {10, "None", "no product exists for an id never written", productAbsent},
+    {11, "None", "the product at or after a time is found, not an older one", productNewest},
 };
 
-const Svc::EmgSuiteTable g_table = {Svc::EMG_SUITE_ABI_VERSION, g_tests, 8};
+const Svc::EmgSuiteTable g_table = {Svc::EMG_SUITE_ABI_VERSION, g_tests, 11};
 
 }  // namespace
 

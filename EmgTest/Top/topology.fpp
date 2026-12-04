@@ -2,6 +2,7 @@ module EmgTest {
 
   enum Ports_RateGroups {
     rateGroup1
+    rateGroup2
   }
 
   # Index of the command source EMG uses on the command dispatcher. The ComCcsds stack uses index 0.
@@ -10,9 +11,11 @@ module EmgTest {
   deployment topology EmgTest {
     instance CdhCore.Subtopology
     instance ComCcsds.Subtopology
+    instance DataProducts.Subtopology
 
     instance posixTime
     instance rateGroup1Comp
+    instance rateGroup2Comp
     instance rateGroupDriverComp
     instance linuxTimer
     instance comDriver
@@ -45,6 +48,19 @@ module EmgTest {
       rateGroup1Comp.RateGroupMemberOut[6] -> CdhCore.Subtopology.eventsRun
       rateGroup1Comp.RateGroupMemberOut[7] -> emg.schedIn
       rateGroup1Comp.RateGroupMemberOut[8] -> demo.schedIn
+
+      # The data product components are on their own rate group, so a test waiting in EMG's tick does not hold them
+      rateGroupDriverComp.CycleOut[Ports_RateGroups.rateGroup2] -> rateGroup2Comp.CycleIn
+      rateGroup2Comp.RateGroupMemberOut[0] -> DataProducts.Subtopology.dpBufferManagerSchedIn
+      rateGroup2Comp.RateGroupMemberOut[1] -> DataProducts.Subtopology.dpWriterSchedIn
+      rateGroup2Comp.RateGroupMemberOut[2] -> DataProducts.Subtopology.dpMgrSchedIn
+    }
+
+    # The demo component makes data products, which the DataProducts subtopology writes under DpCat/ for EMG to check.
+    # Without these EMG still runs, and only the data product tests fail.
+    connections DataProducts_Demo {
+      demo.productGetOut -> DataProducts.Subtopology.productGetIn
+      demo.productSendOut -> DataProducts.Subtopology.productSendIn
     }
 
     connections Communications {

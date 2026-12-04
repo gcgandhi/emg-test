@@ -16,9 +16,10 @@ Fw::MemAllocator& memAllocator = mallocator;
 static Svc::EmgPosixSuiteLoader suiteLoader;
 
 // 1 Hz from the 1 Hz timer
-Svc::RateGroupDriver::DividerSet rateGroupDivisorsSet{{{1, 0}}};
+Svc::RateGroupDriver::DividerSet rateGroupDivisorsSet{{{1, 0}, {1, 0}}};
 
 Svc::ActiveRateGroup::ContextArray rateGroup1Context(0);
+Svc::ActiveRateGroup::ContextArray rateGroup2Context(0);
 
 enum TopologyConstants {
     COMM_PRIORITY = 34,
@@ -30,6 +31,7 @@ static_assert(Ids::DEMO_BASE_ID == 0x10031000, "suites assume the demo component
 void configureTopology(const TopologyState& state) {
     rateGroupDriverComp.configure(rateGroupDivisorsSet);
     rateGroup1Comp.configure(rateGroup1Context);
+    rateGroup2Comp.configure(rateGroup2Context);
 
     // Memory from malloc is not recoverable, so a run does not resume after a restart here. A deployment on a
     // platform with memory that survives a reset passes an allocator for it instead.
@@ -37,6 +39,13 @@ void configureTopology(const TopologyState& state) {
     if ((state.controlFile != nullptr) && (state.suiteDirectory != nullptr)) {
         const bool ok = emg.configureRunner(state.controlFile, state.suiteDirectory, suiteLoader);
         FW_ASSERT(ok);
+    }
+    // EMG looks for the demo's data products where the DataProducts subtopology writes them
+    const bool dpOk = emg.configureDataProducts(DataProductsConfig::Paths::dpDir);
+    FW_ASSERT(dpOk);
+    if (state.logDirectory != nullptr) {
+        const bool logOk = emg.configureLog(state.logDirectory);
+        FW_ASSERT(logOk);
     }
 }
 

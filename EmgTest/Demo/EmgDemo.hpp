@@ -15,6 +15,13 @@ class EmgDemo final : public EmgDemoComponentBase {
     static constexpr FwOpcodeType CMD_SET_COUNTER = OPCODE_SET_COUNTER;
     static constexpr FwOpcodeType CMD_ADD_TO_COUNTER = OPCODE_ADD_TO_COUNTER;
     static constexpr FwOpcodeType CMD_ALWAYS_FAILS = OPCODE_ALWAYS_FAILS;
+    static constexpr FwOpcodeType CMD_WRITE_PRODUCT = OPCODE_WRITE_PRODUCT;
+    static constexpr FwEventIdType EVT_PRODUCT_WRITTEN = EVENTID_PRODUCTWRITTEN;
+    //! Id of the product, the record ids, and the bytes a record id takes in the product. A product's id in its file
+    //! name is the component's base id plus the container id.
+    static constexpr FwDpIdType CONTAINER_ID = static_cast<FwDpIdType>(ContainerId::DemoContainer);
+    static constexpr FwDpIdType RECORD_COUNTER = static_cast<FwDpIdType>(RecordId::CounterRecord);
+    static constexpr FwDpIdType RECORD_TEXT = static_cast<FwDpIdType>(RecordId::TextRecord);
     static constexpr FwEventIdType EVT_COUNTER_CHANGED = EVENTID_COUNTERCHANGED;
     static constexpr FwEventIdType EVT_ADD_REFUSED = EVENTID_ADDREFUSED;
     static constexpr FwChanIdType CHAN_COUNTER = CHANNELID_COUNTER;
@@ -34,6 +41,7 @@ class EmgDemo final : public EmgDemoComponentBase {
     void SET_COUNTER_cmdHandler(FwOpcodeType opCode, U32 cmdSeq, U32 value) override;
     void ADD_TO_COUNTER_cmdHandler(FwOpcodeType opCode, U32 cmdSeq, U32 amount) override;
     void ALWAYS_FAILS_cmdHandler(FwOpcodeType opCode, U32 cmdSeq) override;
+    void WRITE_PRODUCT_cmdHandler(FwOpcodeType opCode, U32 cmdSeq, U32 value, const Fw::CmdStringArg& label) override;
 
     //! Store a new counter value and report it
     void setCounter(U32 value);

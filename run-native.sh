@@ -9,6 +9,10 @@ source "$VENV/bin/activate"
 cd "$HERE"
 DICT=build-artifacts/Darwin/EmgTest/dict/EmgTestTopologyDictionary.json
 SUITES="$HERE/suite-build/Darwin"
+# The app writes EMG run logs here, and the log test reads them
+export EMG_LOG_DIR="$HERE/run-logs/Darwin"
+# EMG makes the last directory of its log path, not the ones above it
+mkdir -p "$HERE/run-logs"
 
 fprime-util build -j"$(sysctl -n hw.ncpu)" >/tmp/emg-build.log 2>&1 || { grep -E " error:|FAILED" -A4 /tmp/emg-build.log | head -30; exit 1; }
 "$HERE/EmgTest/suites/build-suites.sh" "$SUITES" Darwin
@@ -23,7 +27,7 @@ cleanup() {
 }
 trap cleanup EXIT
 sleep 4
-build-artifacts/Darwin/EmgTest/bin/EmgTest -a 127.0.0.1 -p 50000 -f "$SUITES/test_control_file.txt" -s "$SUITES" >/tmp/emg-app.log 2>&1 &
+build-artifacts/Darwin/EmgTest/bin/EmgTest -a 127.0.0.1 -p 50000 -f "$SUITES/test_control_file.txt" -s "$SUITES" -l "$EMG_LOG_DIR" >/tmp/emg-app.log 2>&1 &
 APP_PID=$!
 sleep 5
 python -m pytest EmgTest/test/int -p no:cacheprovider --dictionary "$DICT" \

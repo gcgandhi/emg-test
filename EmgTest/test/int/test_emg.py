@@ -4,23 +4,25 @@ EMG is driven the way an operator drives it: START, STOP and SET_START_POINT as 
 the events and telemetry EMG reports. The test control file is test_control_file.txt, which names one suite,
 demoSuite, built as a shared object and loaded by EMG while the deployment runs.
 
-demoSuite has eight tests (EmgTest/suites/demoSuite.cpp). Each checks the demo component through a command, an
+demoSuite has eleven tests (EmgTest/suites/demoSuite.cpp). Each checks the demo component through a command, an
 event, or a channel, so a pass here means EMG sent a real command through the dispatcher, saw the event
 EventManager sent through the splitter, and read the channel from TlmChan.
 
-Covers: REQ-EMG-004, 006, 009, 012, 014, 015, 016, 017, 018, 019, 024, 027, 029.
+Covers: REQ-EMG-004, 006, 009, 012, 014, 015, 016, 017, 018, 019, 024, 027, 029, 036-044.
 
 Not covered here: resuming after a reset (REQ-EMG-021, 022, 031). resetRequest is not connected to anything in this
 deployment, so those are covered by the unit tests only.
 """
 
+import glob
+import os
 import time
 
 import pytest
 
 EMG = "Svc.Emg"
 # The number of tests in demoSuite, and so in a full run. Change it with the suite.
-NUM_TESTS = 8
+NUM_TESTS = 11
 # Seconds EMG waits between tests (EmgCfg::WAIT_BETWEEN_TESTS_SEC) plus slack; a full run takes about this
 WAIT_BETWEEN = 10
 RUN_SECONDS = NUM_TESTS * WAIT_BETWEEN + 40
@@ -152,3 +154,58 @@ def test_start_refused_while_running(fprime_test_api):
     api.assert_event(_emg(api, "CommandIgnored"), timeout=10)
     api.send_and_assert_command(_emg(api, "STOP"), max_delay=10)
     _wait_for_finish(api, timeout=60)
+
+
+# Where the run scripts told the app to write run logs; the app and the test share the file system
+LOG_DIR = os.environ.get("EMG_LOG_DIR")
+
+
+def test_data_product_checks(fprime_test_api):
+    """Covers: REQ-EMG-036 to 039: tests 9 to 11 make the demo write data products and check them on disk
+
+    Test 9 reads a product's header, its two records in order and its hash. Test 10 shows an id never written is
+    absent. Test 11 shows the product at or after a time is chosen over an older one. They run against the product
+    files the DataProducts subtopology really wrote, so EMG's reading of the format is checked against its writer.
+    """
+    api = fprime_test_api
+    api.clear_histories()
+    api.send_and_assert_command(_emg(api, "SET_START_POINT"), [1, 9], max_delay=10)
+    api.send_and_assert_command(_emg(api, "START"), max_delay=10)
+    tests, errors, _ = _wait_for_finish(api)
+    assert tests == 3
+    assert errors == 0
+    failed = [e for e in api.get_event_test_history() if e.get_template().get_name() == "DpCheckFailed"]
+    assert failed == [], "no data product check should fail: " + str([_event_args(e) for e in failed])
+    written = [e for e in api.get_event_test_history() if e.get_template().get_name() == "ProductWritten"]
+    assert len(written) == 3, "tests 9 and 11 write three products between them"
+
+
+@pytest.mark.skipif(LOG_DIR is None, reason="EMG_LOG_DIR names the directory the app writes run logs to")
+def test_run_log(fprime_test_api):
+    """Covers: REQ-EMG-040, 041, 043: with SET_LOG_ENABLED a run leaves a log file of its results"""
+    api = fprime_test_api
+    api.clear_histories()
+    before = set(glob.glob(os.path.join(LOG_DIR, "emg_*.log")))
+    api.send_and_assert_command(_emg(api, "SET_VERBOSITY"), [1], max_delay=10)
+    api.send_and_assert_command(_emg(api, "SET_LOG_ENABLED"), ["ENABLED"], max_delay=10)
+    api.assert_event(_emg(api, "LogEnabledSet"), timeout=10)
+    api.send_and_assert_command(_emg(api, "SET_START_POINT"), [1, 4], max_delay=10)
+    api.send_and_assert_command(_emg(api, "START"), max_delay=10)
+    tests, errors, _ = _wait_for_finish(api)
+    api.send_and_assert_command(_emg(api, "SET_LOG_ENABLED"), ["DISABLED"], max_delay=10)
+    assert errors == 0
+    new = sorted(set(glob.glob(os.path.join(LOG_DIR, "emg_*.log"))) - before)
+    assert len(new) == 1, "the run should have made one log file, got " + str(new)
+    with open(new[0]) as handle:
+        text = handle.read()
+    assert " run started at control file line 1, test 4\n" in text
+    assert " suite demoSuite started: line 1, 11 tests\n" in text
+    for number in range(4, 12):
+        assert " test passed: suite line 1, test %d, " % number in text, "test %d is not in the log" % number
+    assert " suite demoSuite result: %d run, 0 failed\n" % tests in text
+    assert " run finished: %d tests, 0 failed checks\n" % tests in text
+    # Every line starts with the time the way EMG writes it
+    for line in text.splitlines():
+        stamp = line.split(" ", 1)[0]
+        seconds, _, micros = stamp.partition(".")
+        assert seconds.isdigit() and len(micros) == 6 and micros.isdigit(), "bad timestamp in: " + line

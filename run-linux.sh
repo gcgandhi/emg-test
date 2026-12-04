@@ -73,11 +73,13 @@ sleep 4
 # F Prime's TcpClient takes a numeric address, not a hostname
 HOST_IP="$("$DOCKER" run --rm ${PLATFORM_ARGS[@]+"${PLATFORM_ARGS[@]}"} "$IMAGE" getent ahostsv4 host.docker.internal | awk 'NR==1{print $1}')"
 
+mkdir -p "$HERE/run-logs"
 echo "== Starting EmgTest on Linux, connecting to $HOST_IP:50000"
 "$DOCKER" container rm --force "$CONTAINER" >/dev/null 2>&1 || true
 "$DOCKER" run -d --name "$CONTAINER" ${PLATFORM_ARGS[@]+"${PLATFORM_ARGS[@]}"} "${MOUNTS[@]}" "$IMAGE" \
     /work/emg-test/build-artifacts/Linux/EmgTest/bin/EmgTest -a "$HOST_IP" -p 50000 \
-    -f /work/emg-test/suite-build/Linux/test_control_file.txt -s /work/emg-test/suite-build/Linux >/dev/null
+    -f /work/emg-test/suite-build/Linux/test_control_file.txt -s /work/emg-test/suite-build/Linux \
+    -l /work/emg-test/run-logs/Linux >/dev/null
 sleep 6
 "$DOCKER" logs "$CONTAINER" 2>&1 | grep -q "Connected to" || { echo "EmgTest did not connect:" >&2; "$DOCKER" logs "$CONTAINER" >&2; exit 1; }
 "$DOCKER" exec "$CONTAINER" bash -c 'file /work/emg-test/suite-build/Linux/demoSuite.so | cut -d: -f2; uname -m'
@@ -92,5 +94,6 @@ if [ "$GUI" -eq 1 ]; then
 fi
 
 echo "== Running integration tests"
+export EMG_LOG_DIR="$HERE/run-logs/Linux"
 python -m pytest EmgTest/test/int -p no:cacheprovider --dictionary "$DICT" \
     --deployment-config EmgTest/test/int/int_config.json -q "$@"

@@ -31,7 +31,7 @@
 void print_usage(const char* app) {
     Fw::Logger::log(
         "Usage: ./%s [options]\n-a\thostname/IP address\n-p\tport_number\n-f\ttest control file\n"
-        "-s\tdirectory of test suites\n",
+        "-s\tdirectory of test suites\n-l\tdirectory for EMG run logs\n",
         app);
 }
 
@@ -64,9 +64,10 @@ int main(int argc, char* argv[]) {
     char* hostname = nullptr;
     char* controlFile = nullptr;
     char* suiteDirectory = nullptr;
+    char* logDirectory = nullptr;
 
     // Loop while reading the getopt supplied options
-    while ((option = getopt(argc, argv, "hp:a:f:s:")) != -1) {
+    while ((option = getopt(argc, argv, "hp:a:f:s:l:")) != -1) {
         switch (option) {
             // Handle the -a argument for address/hostname
             case 'a':
@@ -79,6 +80,10 @@ int main(int argc, char* argv[]) {
             // Handle the -s argument for the directory EMG loads test suites from
             case 's':
                 suiteDirectory = optarg;
+                break;
+            // Handle the -l argument for the directory EMG writes run logs to
+            case 'l':
+                logDirectory = optarg;
                 break;
             // Handle the -p port number argument
             case 'p':
@@ -100,6 +105,7 @@ int main(int argc, char* argv[]) {
     inputs.port = port_number;
     inputs.controlFile = controlFile;
     inputs.suiteDirectory = suiteDirectory;
+    inputs.logDirectory = logDirectory;
 
     // Setup program shutdown via Ctrl-C
     signal(SIGINT, signalHandler);

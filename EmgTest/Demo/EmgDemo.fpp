@@ -15,6 +15,17 @@ module EmgTest {
 
         time get port timeCaller
 
+        @ Data product get port: the buffer for a product, taken at once
+        product get port productGetOut
+
+        @ Data product send port: a filled product, sent to be written
+        product send port productSendOut
+
+        @ A data product with two records, so a suite can read a number and a string back
+        product record CounterRecord: U32 id 0
+        product record TextRecord: string size 40 id 1
+        product container DemoContainer id 0 default priority 10
+
         @ Set the counter to a value
         sync command SET_COUNTER(
             value: U32  @< new counter value
@@ -27,6 +38,20 @@ module EmgTest {
 
         @ A command that always fails, to check that a refusal is seen
         sync command ALWAYS_FAILS opcode 0x02
+
+        @ Write one data product holding a value and a text. The counter is not changed
+        sync command WRITE_PRODUCT(
+            value: U32 @< value of the first record
+            label: string size 40  @< value of the second record
+        ) opcode 0x03
+
+        @ A data product was written
+        event ProductWritten(
+            value: U32  @< value of the first record
+        ) severity activity low id 0x02 format "Wrote a data product holding {}"
+
+        @ No buffer could be had for a data product
+        event ProductMemoryFailed() severity warning low id 0x03 format "No buffer for a data product"
 
         @ The counter changed
         event CounterChanged(

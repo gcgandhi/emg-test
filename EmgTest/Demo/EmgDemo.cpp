@@ -39,4 +39,19 @@ void EmgDemo::ALWAYS_FAILS_cmdHandler(FwOpcodeType opCode, U32 cmdSeq) {
     this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::EXECUTION_ERROR);
 }
 
+void EmgDemo::WRITE_PRODUCT_cmdHandler(FwOpcodeType opCode, U32 cmdSeq, U32 value, const Fw::CmdStringArg& label) {
+    const FwSizeType size = SIZE_OF_CounterRecord_RECORD + SIZE_OF_TextRecord_RECORD;
+    DpContainer container;
+    if (this->dpGet_DemoContainer(size, container) != Fw::Success::SUCCESS) {
+        this->log_WARNING_LO_ProductMemoryFailed();
+        this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::EXECUTION_ERROR);
+        return;
+    }
+    container.serializeRecord_CounterRecord(value);
+    container.serializeRecord_TextRecord(label);
+    this->dpSend(container);
+    this->log_ACTIVITY_LO_ProductWritten(value);
+    this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::OK);
+}
+
 }  // namespace EmgTest
